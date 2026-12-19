@@ -9,7 +9,7 @@ import { requestContext } from './middleware/requestContext';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { openApiSpec } from './openapi/spec';
 import authRoutes from './routes/auth.routes';
-import orgsRoutes from './routes/orgs.routes';
+import orgsRoutes, { publicInvitationsRouter } from './routes/orgs.routes';
 import projectsRoutes from './routes/projects.routes';
 import automationRoutes, { publicWebhookRouter } from './routes/automation.routes';
 import aiRoutes from './routes/ai.routes';
@@ -32,7 +32,7 @@ export function createApp() {
     res.json({
       status: 'ok',
       service: 'worksphere-api',
-      version: '1.0.0',
+      version: '1.1.0',
       aiEnabled: config.AI_ENABLED,
       aiProvider: config.AI_PROVIDER,
       promptVersion: config.AI_PROMPT_VERSION,
@@ -59,6 +59,7 @@ export function createApp() {
 
   // Versioned REST API v1
   app.use('/api/v1/webhooks', publicWebhookRouter);
+  app.use('/api/v1/orgs/invitations', publicInvitationsRouter);
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/orgs', orgsRoutes);
   app.use('/api/v1', projectsRoutes);

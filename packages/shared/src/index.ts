@@ -157,6 +157,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'workflow:read',
     'audit:read',
     'analytics:read',
+    'ai:use',
   ],
 };
 

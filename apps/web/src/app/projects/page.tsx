@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { TASK_STATUSES, TaskStatus, hasPermission } from '@worksphere/shared';
@@ -139,7 +140,9 @@ export default function ProjectsPage() {
             <tbody className="divide-y divide-slate-800/70">
               {(tasks.data ?? []).map((t) => (
                 <tr key={t.id} className="hover:bg-slate-800/30">
-                  <td className="px-4 py-3 font-mono font-semibold text-indigo-300">{t.task_key}</td>
+                  <td className="px-4 py-3 font-mono font-semibold text-indigo-300">
+                    <Link href={`/tasks/${t.id}`} className="hover:underline">{t.task_key}</Link>
+                  </td>
                   <td className="px-4 py-3 text-slate-200">{t.title}</td>
                   <td className="px-4 py-3">
                     <span

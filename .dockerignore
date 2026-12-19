@@ -1,0 +1,14 @@
+node_modules
+.next
+dist
+.git
+.env
+.env.*
+/data
+/logs
+coverage
+test-results
+playwright-report
+__pycache__
+*.pyc
+.pytest_cache

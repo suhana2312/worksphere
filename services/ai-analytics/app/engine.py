@@ -41,11 +41,34 @@ def check_prompt_safety(text: str) -> tuple[bool, Optional[str]]:
     return True, None
 
 
+def deterministic_embed(text: str, dims: int = 64) -> list[float]:
+    import math
+    vec = [0.0] * dims
+    tokens = [t for t in re.sub(r"[^a-z0-9\s]", " ", text.lower()).split() if len(t) > 1]
+    for tok in tokens:
+        h = 2166136261
+        for ch in tok:
+            h ^= ord(ch)
+            h = (h * 16777619) & 0xFFFFFFFF
+        vec[h % dims] += 1.0
+    norm = math.sqrt(sum(v * v for v in vec)) or 1.0
+    return [v / norm for v in vec]
+
+
+def cosine_similarity(a: list[float], b: list[float]) -> float:
+    n = min(len(a), len(b))
+    if n == 0:
+        return 0.0
+    dot = sum(a[i] * b[i] for i in range(n))
+    return max(0.0, min(1.0, round(dot, 3)))
+
+
 def retrieve_authorized_records(
     org_id: str, role: str, query: str, records: list[KnowledgeDocRecord], limit: int = 4
 ) -> list[CitationOut]:
-    """Strict tenant, role, and revocation filter BEFORE relevance scoring."""
+    """Strict tenant, role, and revocation filter BEFORE hybrid cosine + lexical ranking."""
     terms = [t for t in re.sub(r"[^a-z0-9\s]", " ", query.lower()).split() if len(t) > 2]
+    q_emb = deterministic_embed(query)
     hits: list[CitationOut] = []
     for rec in records:
         if rec.revoked:
@@ -62,12 +85,11 @@ def retrieve_authorized_records(
             rec.content,
             flags=re.I,
         )[:240]
-        if not terms:
-            score = 0.5
-        else:
-            matched = sum(1 for t in terms if t in haystack)
-            score = round(min(0.98, matched / len(terms)), 2)
-        if score >= 0.2:
+        rec_emb = deterministic_embed(f"{rec.title} {rec.content}")
+        vec_score = cosine_similarity(q_emb, rec_emb)
+        lex_score = (sum(1 for t in terms if t in haystack) / len(terms)) if terms else 0.5
+        score = round(min(0.98, 0.55 * lex_score + 0.45 * vec_score), 2)
+        if score >= 0.18 and (not terms or lex_score > 0 or vec_score >= 0.35):
             hits.append(
                 CitationOut(
                     source_id=rec.source_id,

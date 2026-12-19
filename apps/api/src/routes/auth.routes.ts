@@ -6,11 +6,12 @@ import { query, withTransaction } from '../db/pool';
 import { generateOpaqueToken, hashPassword, sha256, verifyPassword } from '../lib/crypto';
 import { Errors } from '../lib/errors';
 import { sendSuccess } from '../lib/response';
-import { authenticate, signAccessToken } from '../middleware/auth';
+import { authenticate, createRateLimiter, signAccessToken } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
 import { config } from '../config/env';
 
 const router = Router();
+const loginRateLimiter = createRateLimiter(20, 'login');
 
 const RegisterSchema = z.object({
   organizationName: z.string().min(2).max(120),
@@ -106,7 +107,7 @@ router.post('/register', validateBody(RegisterSchema), async (req, res, next) =>
   }
 });
 
-router.post('/login', validateBody(LoginSchema), async (req, res, next) => {
+router.post('/login', loginRateLimiter, validateBody(LoginSchema), async (req, res, next) => {
   try {
     const { email, password, orgSlug } = req.body as z.infer<typeof LoginSchema>;
     const normalizedEmail = email.toLowerCase();

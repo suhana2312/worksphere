@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "WorkSphere Analytics & AI Service",
-    "description": "Independently deployable FastAPI service providing project health/workload/cycle-time analytics, grounded RAG Q&A with tenant/role filtering, bounded stateful agent workflows, and Prometheus observability.",
-    "version": "1.0.0"
+    "description": "Independently deployable FastAPI service providing HMAC-authenticated project health, workload, cycle-time, and delivery analytics; tenant/role-scoped RAG Q&A with cosine similarity; bounded stateful agent workflows; and Prometheus observability.",
+    "version": "1.1.0"
   },
   "paths": {
     "/health": {
@@ -196,19 +196,193 @@
         }
       }
     },
+    "/v1/analytics/cycle-time": {
+      "post": {
+        "summary": "Cycle Time Analytics",
+        "operationId": "cycle_time_analytics_v1_analytics_cycle_time_post",
+        "parameters": [
+          {
+            "name": "x-service-timestamp",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Timestamp"
+            }
+          },
+          {
+            "name": "x-service-signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Signature"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectHealthRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/analytics/delivery": {
+      "post": {
+        "summary": "Delivery Analytics",
+        "operationId": "delivery_analytics_v1_analytics_delivery_post",
+        "parameters": [
+          {
+            "name": "x-service-timestamp",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Timestamp"
+            }
+          },
+          {
+            "name": "x-service-signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Signature"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectHealthRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/ai/query": {
       "post": {
         "summary": "Ai Query",
         "operationId": "ai_query_v1_ai_query_post",
+        "parameters": [
+          {
+            "name": "x-service-timestamp",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Timestamp"
+            }
+          },
+          {
+            "name": "x-service-signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Signature"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/GroundedQARequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -238,15 +412,49 @@
       "post": {
         "summary": "Classify Task",
         "operationId": "classify_task_v1_ai_classify_post",
+        "parameters": [
+          {
+            "name": "x-service-timestamp",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Timestamp"
+            }
+          },
+          {
+            "name": "x-service-signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Signature"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ClassifyTaskRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -276,15 +484,49 @@
       "post": {
         "summary": "Agent Run",
         "operationId": "agent_run_v1_agent_run_post",
+        "parameters": [
+          {
+            "name": "x-service-timestamp",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Timestamp"
+            }
+          },
+          {
+            "name": "x-service-signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Signature"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AgentRunRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -322,6 +564,38 @@
             "schema": {
               "type": "string",
               "title": "Run Id"
+            }
+          },
+          {
+            "name": "x-service-timestamp",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Timestamp"
+            }
+          },
+          {
+            "name": "x-service-signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Signature"
             }
           }
         ],

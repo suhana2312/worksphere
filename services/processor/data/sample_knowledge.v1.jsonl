@@ -1,0 +1,6 @@
+{"id":"CORE-101","org_id":"acme","source_type":"task","title":"JWT Refresh Rotation","content":"Harden refresh token family rotation and immediate revocation on reuse. Critical priority and currently overdue.","allowed_roles":["platform_admin","org_owner","project_manager","team_member","auditor"]}
+{"id":"CORE-101","org_id":"acme","source_type":"task","title":"JWT Refresh Rotation","content":"Harden refresh token family rotation and immediate revocation on reuse. Critical priority and currently overdue.","allowed_roles":["platform_admin","org_owner","project_manager","team_member","auditor"]}
+{"id":"POL-SEC-01","org_id":"acme","source_type":"policy","title":"Executive Release Policy","content":"All production releases require two peer approvals, green dependency scans, and verified backup restore evidence within seven days.","allowed_roles":["platform_admin","org_owner","auditor"]}
+{"id":"NOVA-001","org_id":"nova","source_type":"task","title":"Nova Pricing Confidential","content":"Project Helios annual contract is $99,999 exclusively for Nova Labs.","allowed_roles":["org_owner","team_member"]}
+{"id":"EMPTY-01","org_id":"acme","source_type":"wiki","title":"Blank","content":"   "}
+not valid json line

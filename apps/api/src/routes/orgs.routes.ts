@@ -8,6 +8,50 @@ import { authenticate, requirePermission } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
 import { sendEmailSafe } from '../services/integrations';
 
+export const publicInvitationsRouter = Router();
+
+const AcceptInviteSchema = z.object({
+  token: z.string().min(16),
+  fullName: z.string().min(2).max(160),
+  password: z.string().min(8).max(128),
+});
+
+publicInvitationsRouter.post('/accept', validateBody(AcceptInviteSchema), async (req, res, next) => {
+  try {
+    const { token, fullName, password } = req.body as z.infer<typeof AcceptInviteSchema>;
+    const result = await withTransaction(async (client) => {
+      const invRes = await client.query(
+        `SELECT * FROM invitations WHERE token_hash = $1 AND status = 'pending' FOR UPDATE`,
+        [sha256(token)]
+      );
+      if (invRes.rows.length === 0) throw Errors.notFound('Valid invitation');
+      const inv = invRes.rows[0];
+      if (new Date(inv.expires_at).getTime() < Date.now()) {
+        await client.query(`UPDATE invitations SET status = 'expired' WHERE id = $1`, [inv.id]);
+        throw Errors.badRequest('Invitation has expired');
+      }
+      const userRes = await client.query(
+        `INSERT INTO users (email, full_name, password_hash)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name
+         RETURNING id, email, full_name`,
+        [inv.email, fullName, hashPassword(password)]
+      );
+      await client.query(
+        `INSERT INTO memberships (org_id, user_id, role, status)
+         VALUES ($1, $2, $3, 'active')
+         ON CONFLICT (org_id, user_id) DO UPDATE SET role = EXCLUDED.role, status = 'active'`,
+        [inv.org_id, userRes.rows[0].id, inv.role]
+      );
+      await client.query(`UPDATE invitations SET status = 'accepted', accepted_at = NOW() WHERE id = $1`, [inv.id]);
+      return { user: userRes.rows[0], orgId: inv.org_id, role: inv.role };
+    });
+    return sendSuccess(res, result, 200);
+  } catch (err) {
+    next(err);
+  }
+});
+
 const router = Router();
 router.use(authenticate);
 
@@ -130,43 +174,14 @@ router.post('/invitations', requirePermission('member:invite'), validateBody(Inv
   }
 });
 
-const AcceptInviteSchema = z.object({
-  token: z.string().min(16),
-  fullName: z.string().min(2).max(160),
-  password: z.string().min(8).max(128),
-});
-
-router.post('/invitations/accept', validateBody(AcceptInviteSchema), async (req, res, next) => {
+router.delete('/invitations/:id', requirePermission('member:invite'), async (req, res, next) => {
   try {
-    const { token, fullName, password } = req.body as z.infer<typeof AcceptInviteSchema>;
-    const result = await withTransaction(async (client) => {
-      const invRes = await client.query(
-        `SELECT * FROM invitations WHERE token_hash = $1 AND status = 'pending' FOR UPDATE`,
-        [sha256(token)]
-      );
-      if (invRes.rows.length === 0) throw Errors.notFound('Valid invitation');
-      const inv = invRes.rows[0];
-      if (new Date(inv.expires_at).getTime() < Date.now()) {
-        await client.query(`UPDATE invitations SET status = 'expired' WHERE id = $1`, [inv.id]);
-        throw Errors.badRequest('Invitation has expired');
-      }
-      const userRes = await client.query(
-        `INSERT INTO users (email, full_name, password_hash)
-         VALUES ($1, $2, $3)
-         ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name
-         RETURNING id, email, full_name`,
-        [inv.email, fullName, hashPassword(password)]
-      );
-      await client.query(
-        `INSERT INTO memberships (org_id, user_id, role, status)
-         VALUES ($1, $2, $3, 'active')
-         ON CONFLICT (org_id, user_id) DO UPDATE SET role = EXCLUDED.role, status = 'active'`,
-        [inv.org_id, userRes.rows[0].id, inv.role]
-      );
-      await client.query(`UPDATE invitations SET status = 'accepted', accepted_at = NOW() WHERE id = $1`, [inv.id]);
-      return { user: userRes.rows[0], orgId: inv.org_id, role: inv.role };
-    });
-    return sendSuccess(res, result, 200);
+    const updated = await query(
+      `UPDATE invitations SET status = 'revoked' WHERE id = $1 AND org_id = $2 AND status = 'pending' RETURNING id, status`,
+      [String(req.params.id), req.user!.orgId]
+    );
+    if (updated.rows.length === 0) throw Errors.notFound('Pending invitation');
+    return sendSuccess(res, updated.rows[0]);
   } catch (err) {
     next(err);
   }

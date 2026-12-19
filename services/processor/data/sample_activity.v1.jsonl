@@ -1,0 +1,7 @@
+{"org_id":"acme","task_key":"CORE-101","assignee":"Sara Patel","status":"in_progress","priority":"critical","event_time":"2026-12-10T09:00:00Z","due_date":"2026-12-15T17:00:00Z"}
+{"org_id":"acme","task_key":"CORE-101","assignee":"Sara Patel","status":"in_progress","priority":"critical","event_time":"2026-12-10T09:00:00Z","due_date":"2026-12-15T17:00:00Z"}
+{"org_id":"acme","task_key":"CORE-104","assignee":"Marcus Chen","status":"done","priority":"medium","event_time":"2026-12-11T14:00:00Z","cycle_hours":14.5}
+{"org_id":"acme","task_key":"CORE-105","assignee":"Sara Patel","status":"blocked","priority":"critical","event_time":"2026-12-12T10:30:00Z","due_date":"2026-12-16T17:00:00Z"}
+{"org_id":"nova","task_key":"NOVA-001","assignee":"Liam Brooks","status":"done","priority":"high","event_time":"2026-12-14T11:00:00Z","cycle_hours":22.0}
+{"bad_json": true
+{"org_id":"acme","task_key":"X","status":"invalid_status","event_time":"not-a-date"}

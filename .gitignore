@@ -21,10 +21,11 @@ test-results/
 *.pem
 *.key
 
-# Local runtime data & uploads
-data/
-logs/
+# Local runtime data & uploads (root only — do NOT ignore services/processor/data/)
+/data/
+/logs/
 *.log
+*.tsbuildinfo
 tmp/
 .pytest_cache/
 .ruff_cache/

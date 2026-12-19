@@ -30,7 +30,7 @@ describe('RBAC Matrix & Task State Machine', () => {
     expect(hasPermission('team_member', 'ai:approve_action')).toBe(false);
     expect(hasPermission('auditor', 'audit:read')).toBe(true);
     expect(hasPermission('auditor', 'task:update')).toBe(false);
-    expect(hasPermission('auditor', 'ai:use')).toBe(false);
+    expect(hasPermission('auditor', 'ai:use')).toBe(true);
     expect(hasPermission('platform_admin', 'org:platform_manage')).toBe(true);
   });
 
