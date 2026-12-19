@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# Build outputs
+dist/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+
+# Secrets & local env
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Local runtime data & uploads
+data/
+logs/
+*.log
+tmp/
+.pytest_cache/
+.ruff_cache/
