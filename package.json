@@ -1,0 +1,25 @@
+{
+  "name": "worksphere",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WorkSphere — Multi-Tenant Project Management & Workflow Automation Platform with AI & Agentic Extensions",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace @worksphere/api run dev",
+    "dev:worker": "npm --workspace @worksphere/api run worker",
+    "dev:web": "npm --workspace @worksphere/web run dev",
+    "build": "npm --workspace @worksphere/shared run build && npm --workspace @worksphere/api run build && npm --workspace @worksphere/web run build",
+    "typecheck": "npm --workspace @worksphere/shared run typecheck && npm --workspace @worksphere/api run typecheck && npm --workspace @worksphere/web run typecheck",
+    "test:api": "npm --workspace @worksphere/api test",
+    "test:web": "npm --workspace @worksphere/web test",
+    "test:e2e": "playwright test -c e2e/playwright.config.ts",
+    "db:migrate": "npm --workspace @worksphere/api run db:migrate",
+    "db:seed": "npm --workspace @worksphere/api run db:seed"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
