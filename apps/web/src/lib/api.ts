@@ -1,9 +1,12 @@
 import { ApiFailure, ApiSuccess } from '@worksphere/shared';
 
+const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL;
 export const API_BASE =
-  typeof window !== 'undefined' && window.location.port !== '3000'
-    ? '/api/v1'
-    : (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1');
+  configuredApiUrl && !configuredApiUrl.includes('localhost') && !configuredApiUrl.includes('127.0.0.1')
+    ? configuredApiUrl
+    : typeof window !== 'undefined' && window.location.port !== '3000'
+      ? '/api/v1'
+      : configuredApiUrl || 'http://localhost:4000/api/v1';
 
 export class ApiClientError extends Error {
   status: number;
