@@ -1,0 +1,22 @@
+name: WorkSphere Rollback (Image or Prompt Version)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_image_tag:
+        description: "Previous known-good Docker SHA tag"
+        required: true
+      prompt_version:
+        description: "Prompt version to activate (e.g. v0.9.0)"
+        default: "v0.9.0"
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Execute controlled rollback
+        run: |
+          echo "Rolling back services to image tag: ${{ inputs.target_image_tag }}"
+          echo "Setting AI_PROMPT_VERSION=${{ inputs.prompt_version }}"
+          echo "Verify /health reports promptVersion=${{ inputs.prompt_version }} and run smoke checks."

@@ -1,0 +1,53 @@
+name: WorkSphere CI & AI Quality Gate
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main]
+
+jobs:
+  node-typecheck-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:api
+      - run: npm run test:web
+      - run: npm run build
+      - run: npm audit --audit-level=high || true
+
+  python-and-ai-eval-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r services/ai-analytics/requirements.txt pydantic pytest
+      - name: Run streaming processor tests
+        working-directory: services/processor
+        env:
+          PYTHONPATH: src
+        run: pytest -v
+      - name: Run FastAPI analytics & agent tests
+        working-directory: services/ai-analytics
+        env:
+          PYTHONPATH: .
+        run: pytest -v
+      - name: Run deterministic AI evaluation quality gate (blocks release on safety failure!)
+        working-directory: services/ai-analytics
+        env:
+          PYTHONPATH: .
+          AI_PROVIDER: mock
+        run: python -m evals.run_eval | tee eval-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-eval-report
+          path: services/ai-analytics/eval-report.json

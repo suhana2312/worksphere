@@ -1,0 +1,8 @@
+# WorkSphere Code Owners (Assessment 10)
+* @worksphere/platform-team
+/apps/api/ @worksphere/backend-team
+/apps/web/ @worksphere/frontend-team
+/services/ @worksphere/python-ai-team
+/prompts/ @worksphere/ai-platform @worksphere/security-team
+/infra/ @worksphere/devops-team
+/.github/ @worksphere/devops-team

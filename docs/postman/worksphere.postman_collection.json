@@ -1,0 +1,83 @@
+{
+  "info": {
+    "name": "WorkSphere Multi-Tenant SaaS & AI API",
+    "_postman_id": "worksphere-v1-collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Complete collection for Node/Express API (v1), webhooks, MCP tools, approvals, and FastAPI analytics/AI endpoints."
+  },
+  "variable": [
+    { "key": "apiUrl", "value": "http://localhost:4000/api/v1" },
+    { "key": "aiUrl", "value": "http://localhost:8000" },
+    { "key": "accessToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth — Login (Acme Owner)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{apiUrl}}/auth/login",
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"owner@acme.dev\",\n  \"password\": \"WorkSphere!2026\"\n}" }
+      }
+    },
+    {
+      "name": "Projects — List (Paginated)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{apiUrl}}/projects?page=1&limit=20"
+      }
+    },
+    {
+      "name": "Tasks — Optimistic Concurrency Update",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{apiUrl}}/tasks/{{taskId}}",
+        "body": { "mode": "raw", "raw": "{\n  \"version\": 1,\n  \"status\": \"in_review\"\n}" }
+      }
+    },
+    {
+      "name": "AI — Grounded Q&A (Tenant & Role Scoped)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{apiUrl}}/ai/query",
+        "body": { "mode": "raw", "raw": "{\n  \"query\": \"What is blocking CORE-105?\",\n  \"stream\": false\n}" }
+      }
+    },
+    {
+      "name": "MCP — List Allowlisted Tools & Schemas",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{apiUrl}}/mcp/tools"
+      }
+    },
+    {
+      "name": "MCP — Propose Task Update (Human Approval Gate)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{apiUrl}}/mcp/call",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"tool\": \"propose_task_status_update\",\n  \"arguments\": {\n    \"taskKey\": \"CORE-105\",\n    \"newStatus\": \"in_review\",\n    \"reason\": \"Webhook unique constraint verified in staging\",\n    \"idempotencyKey\": \"postman-demo-001\"\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "FastAPI — Health Check",
+      "request": { "method": "GET", "url": "{{aiUrl}}/health" }
+    }
+  ]
+}
