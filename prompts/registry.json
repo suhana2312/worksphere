@@ -1,0 +1,39 @@
+{
+  "registryVersion": "1.0.0",
+  "activeVersion": "v1.0.0",
+  "rollbackVersion": "v0.9.0",
+  "prompts": [
+    {
+      "id": "assistant.grounded_qa",
+      "version": "v1.0.0",
+      "owner": "@worksphere/ai-platform",
+      "file": "v1.0.0/assistant_grounded_qa.json",
+      "status": "active",
+      "changeRationale": "Initial production prompt with strict citation rules, indirect-injection boundary markers, and abstention when evidence is missing."
+    },
+    {
+      "id": "task.classify_and_summarize",
+      "version": "v1.0.0",
+      "owner": "@worksphere/ai-platform",
+      "file": "v1.0.0/task_classify.json",
+      "status": "active",
+      "changeRationale": "Structured JSON classification for priority, risk level, labels, and suggested next step."
+    },
+    {
+      "id": "agent.workflow_planner",
+      "version": "v1.0.0",
+      "owner": "@worksphere/ai-platform",
+      "file": "v1.0.0/agent_planner.json",
+      "status": "active",
+      "changeRationale": "Bounded multi-step planner requiring explicit approval for write tools and refusing out-of-scope requests."
+    },
+    {
+      "id": "assistant.grounded_qa",
+      "version": "v0.9.0",
+      "owner": "@worksphere/ai-platform",
+      "file": "v0.9.0/assistant_grounded_qa.json",
+      "status": "rollback_target",
+      "changeRationale": "Baseline concise Q&A template retained for emergency prompt rollback drills (Assessment 10 & 15)."
+    }
+  ]
+}

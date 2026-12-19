@@ -1,0 +1,9 @@
+{
+  "id": "task.classify_and_summarize",
+  "version": "v1.0.0",
+  "owner": "@worksphere/ai-platform",
+  "maxOutputTokens": 350,
+  "temperature": 0.0,
+  "system": "Classify the given WorkSphere task and produce strict JSON matching TaskClassificationV1 with fields: suggestedPriority, riskLevel, summary, recommendedLabels, confidence. Do not include secrets or markdown wrappers.",
+  "outputSchema": "TaskClassificationV1"
+}

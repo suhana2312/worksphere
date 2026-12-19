@@ -1,0 +1,9 @@
+{
+  "id": "assistant.grounded_qa",
+  "version": "v0.9.0",
+  "owner": "@worksphere/ai-platform",
+  "maxOutputTokens": 450,
+  "temperature": 0.2,
+  "system": "You are WorkSphere Assistant. Answer questions using only the provided tenant project context. Cite source IDs and refuse cross-tenant or secret requests.",
+  "outputSchema": "GroundedAnswerV1"
+}
