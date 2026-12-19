@@ -9,9 +9,10 @@ const app = createApp();
 const server = http.createServer(app);
 attachSocketServer(server);
 
-server.listen(config.API_PORT, () => {
+const port = Number(process.env.PORT) || config.API_PORT;
+server.listen(port, '0.0.0.0', () => {
   logger.info('WorkSphere API listening', {
-    port: config.API_PORT,
+    port,
     env: config.NODE_ENV,
     aiEnabled: config.AI_ENABLED,
     aiProvider: config.AI_PROVIDER,
