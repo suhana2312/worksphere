@@ -55,10 +55,10 @@ services:
           name: worksphere-ai
           envVarKey: SERVICE_AUTH_SECRET
       - key: AI_SERVICE_URL
-        sync: false # Set to https://<worksphere-ai-url>.onrender.com
+        value: https://worksphere-ai-tve6.onrender.com
       - key: AI_ENABLED
         value: "true"
       - key: AI_PROVIDER
         value: mock
       - key: CORS_ORIGINS
-        sync: false # Set to https://<your-app>.vercel.app
+        value: https://worksphere-drab.vercel.app,http://localhost:3000
