@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Citation } from '@worksphere/shared';
+import { ALLOWED_TASK_TRANSITIONS, TaskStatus } from '@worksphere/shared';
 import { config } from '../config/env';
 import { query, withTransaction } from '../db/pool';
 import { hmacSign } from '../lib/crypto';
@@ -11,60 +11,38 @@ import { validateBody } from '../middleware/validate';
 import { inspectPromptInput } from '../ai/guardrails';
 import { generateGroundedAnswer } from '../ai/provider';
 import { MCP_TOOLS, invokeMcpTool } from '../ai/mcp';
+import { retrieveAuthorizedChunksHybrid } from '../services/rag.service';
 
 const router = Router();
 router.use(authenticate);
 
 const aiRateLimiter = createRateLimiter(config.AI_RATE_LIMIT_PER_MIN, 'ai');
 
-/** Retrieve tenant- AND role-scoped chunks excluding revoked or expired documents. */
-async function retrieveAuthorizedChunks(orgId: string, role: string, userQuery: string, limit = 5): Promise<Citation[]> {
-  const terms = userQuery
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((t) => t.length > 2)
-    .slice(0, 8);
-
-  const chunksRes = await query<{
-    source_ref: string;
-    content: string;
-    title: string;
-    source_type: string;
-    source_id: string;
-  }>(
-    `SELECT c.source_ref, c.content, d.title, d.source_type, d.source_id
-     FROM ai_chunks c
-     JOIN ai_documents d ON d.id = c.document_id
-     WHERE c.org_id = $1
-       AND c.revoked_at IS NULL
-       AND d.revoked_at IS NULL
-       AND (c.retention_until IS NULL OR c.retention_until > NOW())
-       AND (d.retention_until IS NULL OR d.retention_until > NOW())
-       AND $2 = ANY(c.allowed_roles)
-     ORDER BY c.created_at DESC
-     LIMIT 40`,
-    [orgId, role]
-  );
-
-  const scored = chunksRes.rows.map((row) => {
-    const haystack = `${row.title} ${row.content}`.toLowerCase();
-    const hits = terms.length === 0 ? 0 : terms.filter((t) => haystack.includes(t)).length;
-    const score = terms.length === 0 ? 0.5 : Math.min(0.98, Number((hits / terms.length).toFixed(2)));
-    return {
-      sourceType: row.source_type,
-      sourceId: row.source_id,
-      title: row.title,
-      excerpt: row.content.slice(0, 260),
-      score,
-      verifiedRecord: true,
-    };
-  });
-
-  return scored
-    .filter((s) => s.score > 0.15)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+// Helper for HMAC-signed calls to FastAPI analytics/AI service
+async function callFastApiSigned(path: string, body: Record<string, unknown>) {
+  const payload = JSON.stringify(body);
+  const ts = String(Math.floor(Date.now() / 1000));
+  const sig = hmacSign(`${ts}.${payload}`, config.SERVICE_AUTH_SECRET);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1800);
+  try {
+    const resp = await fetch(`${config.AI_SERVICE_URL}${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Service-Timestamp': ts,
+        'X-Service-Signature': sig,
+      },
+      body: payload,
+      signal: controller.signal,
+    });
+    if (!resp.ok) return null;
+    return await resp.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // Analytics proxy (FastAPI service with HMAC auth + graceful local SQL fallback)
@@ -96,38 +74,38 @@ router.get('/analytics/overview', requirePermission('analytics:read'), async (re
       ),
     ]);
 
-    let fastApiStatus = 'fallback_local_sql';
-    try {
-      const payload = JSON.stringify({ orgId: req.user!.orgId, summary: taskStats.rows[0] });
-      const ts = String(Math.floor(Date.now() / 1000));
-      const sig = hmacSign(`${ts}.${payload}`, config.SERVICE_AUTH_SECRET);
-      const controller = new AbortController();
-      const t = setTimeout(() => controller.abort(), 1500);
-      const resp = await fetch(`${config.AI_SERVICE_URL}/v1/analytics/project-health`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Service-Timestamp': ts,
-          'X-Service-Signature': sig,
-        },
-        body: payload,
-        signal: controller.signal,
+    const [healthData, workloadData, cycleData, deliveryData] = await Promise.all([
+      callFastApiSigned('/v1/analytics/project-health', { orgId: req.user!.orgId, summary: taskStats.rows[0] }),
+      callFastApiSigned('/v1/analytics/workload', {
+        orgId: req.user!.orgId,
+        items: workload.rows.map((w) => ({
+          assignee: String(w.full_name),
+          assigned_tasks: Number(w.assigned_tasks),
+          completed_tasks: Number(w.completed_tasks),
+          blocked_tasks: Number(w.blocked_tasks),
+        })),
+      }),
+      callFastApiSigned('/v1/analytics/cycle-time', { orgId: req.user!.orgId, summary: taskStats.rows[0] }),
+      callFastApiSigned('/v1/analytics/delivery', { orgId: req.user!.orgId, summary: taskStats.rows[0] }),
+    ]);
+
+    if (healthData) {
+      return sendSuccess(res, {
+        source: 'connected',
+        summary: taskStats.rows[0],
+        workload: workload.rows,
+        fastapi: healthData,
+        workloadAnalysis: workloadData,
+        cycleTime: cycleData,
+        delivery: deliveryData,
       });
-      clearTimeout(t);
-      if (resp.ok) {
-        const aiData = await resp.json();
-        fastApiStatus = 'connected';
-        return sendSuccess(res, { source: fastApiStatus, summary: taskStats.rows[0], workload: workload.rows, fastapi: aiData });
-      }
-    } catch {
-      // Graceful degradation when FastAPI service is offline
     }
 
     const s = taskStats.rows[0];
     const total = Number(s.total_tasks) || 1;
-    const healthScore = Math.max(0, Math.min(100, Math.round(100 - (s.overdue_tasks / total) * 40 - (s.blocked_tasks / total) * 35)));
+    const healthScore = Math.max(0, Math.min(100, Math.round(100 - (s.overdue_tasks / total) * 60 - (s.blocked_tasks / total) * 45)));
     return sendSuccess(res, {
-      source: fastApiStatus,
+      source: 'fallback_local_sql',
       summary: { ...s, health_score: healthScore },
       workload: workload.rows,
     });
@@ -189,7 +167,7 @@ router.post('/ai/query', requirePermission('ai:use'), aiRateLimiter, validateBod
       });
     }
 
-    const citations = await retrieveAuthorizedChunks(req.user!.orgId, req.user!.role, security.sanitizedText);
+    const citations = await retrieveAuthorizedChunksHybrid(req.user!.orgId, req.user!.role, security.sanitizedText);
     const llmResult = await generateGroundedAnswer({
       orgId: req.user!.orgId,
       userId: req.user!.id,
@@ -199,9 +177,18 @@ router.post('/ai/query', requirePermission('ai:use'), aiRateLimiter, validateBod
       citations,
     });
 
-    // Persist conversation & messages
+    // Persist conversation & messages (STRICT ownership verification — fixes DEF-03)
     let convId = conversationId;
-    if (!convId) {
+    if (convId) {
+      const ownRes = await query<{ id: string }>(
+        `SELECT id FROM ai_conversations WHERE id = $1 AND org_id = $2 AND user_id = $3`,
+        [convId, req.user!.orgId, req.user!.id]
+      );
+      if (ownRes.rows.length === 0) {
+        throw Errors.notFound('Conversation');
+      }
+      await query(`UPDATE ai_conversations SET updated_at = NOW() WHERE id = $1`, [convId]);
+    } else {
       const cRes = await query<{ id: string }>(
         `INSERT INTO ai_conversations (org_id, user_id, title) VALUES ($1, $2, $3) RETURNING id`,
         [req.user!.orgId, req.user!.id, security.sanitizedText.slice(0, 80)]
@@ -366,17 +353,34 @@ router.post('/approvals/:id/decide', requirePermission('ai:approve_action'), val
       // Execute approved write action safely & atomically inside tenant boundary
       const args = approval.proposed_args as Record<string, unknown>;
       if (approval.tool_name === 'propose_task_status_update') {
+        const currentRes = await client.query(
+          `SELECT id, task_key, status, version FROM tasks WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL FOR UPDATE`,
+          [args.taskId, req.user!.orgId]
+        );
+        if (currentRes.rows.length === 0) throw Errors.notFound('Target task');
+        const current = currentRes.rows[0];
+        if (typeof args.expectedVersion === 'number' && current.version !== args.expectedVersion) {
+          throw Errors.conflict(
+            `Task ${current.task_key} changed since approval was proposed (expected v${args.expectedVersion}, found v${current.version}).`
+          );
+        }
+        const targetStatus = String(args.newStatus) as TaskStatus;
+        if (targetStatus !== current.status) {
+          const allowed = ALLOWED_TASK_TRANSITIONS[current.status as TaskStatus] ?? [];
+          if (!allowed.includes(targetStatus)) {
+            throw Errors.badRequest(`Invalid transition from "${current.status}" to "${targetStatus}"`);
+          }
+        }
         const upd = await client.query(
-          `UPDATE tasks SET status = $3, version = version + 1, updated_at = NOW()
+          `UPDATE tasks SET status = $3::varchar, version = version + 1, updated_at = NOW()
            WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL
            RETURNING id, task_key, status, version`,
-          [args.taskId, req.user!.orgId, args.newStatus]
+          [args.taskId, req.user!.orgId, targetStatus]
         );
-        if (upd.rows.length === 0) throw Errors.notFound('Target task');
         await client.query(
           `INSERT INTO activity_events (org_id, task_id, actor_id, event_type, summary, request_id)
            VALUES ($1, $2, $3, 'agent.approved_update', $4, $5)`,
-          [req.user!.orgId, args.taskId, req.user!.id, `Human-approved AI update on ${upd.rows[0].task_key} → ${args.newStatus}`, res.locals.requestId]
+          [req.user!.orgId, args.taskId, req.user!.id, `Human-approved AI update on ${upd.rows[0].task_key} → ${targetStatus}`, res.locals.requestId]
         );
       } else if (approval.tool_name === 'create_followup_task') {
         const seqRes = await client.query<{ next_num: number }>(

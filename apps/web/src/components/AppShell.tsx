@@ -5,13 +5,15 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   Activity,
-  Bot,
+  BarChart3,
   FolderKanban,
   LayoutDashboard,
   LogOut,
   Menu,
+  Settings,
   ShieldCheck,
   Sparkles,
+  Users,
   Workflow,
   X,
 } from 'lucide-react';
@@ -22,9 +24,12 @@ import { AiAssistantDrawer } from './AiAssistantDrawer';
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, perm: 'org:read' as const },
   { href: '/projects', label: 'Projects & Tasks', icon: FolderKanban, perm: 'project:read' as const },
+  { href: '/teams', label: 'Teams & Invites', icon: Users, perm: 'member:read' as const },
   { href: '/workflows', label: 'Workflows & DLQ', icon: Workflow, perm: 'workflow:read' as const },
+  { href: '/analytics', label: 'Analytics', icon: BarChart3, perm: 'analytics:read' as const },
   { href: '/approvals', label: 'AI Approvals', icon: ShieldCheck, perm: 'ai:use' as const },
   { href: '/audit-logs', label: 'Audit Logs', icon: Activity, perm: 'audit:read' as const },
+  { href: '/settings', label: 'Settings', icon: Settings, perm: 'org:read' as const },
 ];
 
 export function AppShell({ title, children }: { title: string; children: React.ReactNode }) {

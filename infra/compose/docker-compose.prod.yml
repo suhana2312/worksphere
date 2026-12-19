@@ -1,0 +1,24 @@
+# Production override — pair with docker-compose.yml + Caddy TLS proxy
+services:
+  api:
+    environment:
+      NODE_ENV: production
+      QUEUE_DRIVER: redis
+      DATABASE_SSL: "true"
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          memory: 768m
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ../proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [api, web]
+    networks: [frontend]
+
+volumes:
+  caddy_data:

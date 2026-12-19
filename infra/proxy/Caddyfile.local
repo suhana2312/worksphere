@@ -1,11 +1,12 @@
-# Local Reverse Proxy Configuration (Caddy v2 — Assessment 14)
+# Local Reverse Proxy Configuration (Caddy v2 — Hardened)
 # Routes:
-#   http://localhost:8080/api/*     -> Node.js/Express Core API (127.0.0.1:4000)
-#   http://localhost:8080/health    -> Node.js/Express Core API (127.0.0.1:4000)
-#   http://localhost:8080/ready     -> Node.js/Express Core API (127.0.0.1:4000)
-#   http://localhost:8080/metrics   -> Node.js/Express Core API (127.0.0.1:4000)
-#   http://localhost:8080/ai/*      -> FastAPI AI & Analytics (127.0.0.1:8000)
-#   http://localhost:8080/*         -> Next.js Production Frontend (127.0.0.1:3000)
+#   /api/*     -> Node.js/Express Core API (127.0.0.1:4000)
+#   /health    -> Node.js/Express Core API (127.0.0.1:4000)
+#   /ready     -> Node.js/Express Core API (127.0.0.1:4000)
+#   /metrics   -> Node.js/Express Core API (127.0.0.1:4000)
+#   /ai/health -> FastAPI Health ONLY (internal AI/agent routes are NOT publicly exposed!)
+#   /ai/ready  -> FastAPI Readiness ONLY
+#   /*         -> Next.js Production Frontend (127.0.0.1:3000)
 {
   admin off
 }
@@ -16,6 +17,7 @@
     X-Content-Type-Options "nosniff"
     X-Frame-Options "DENY"
     Referrer-Policy "strict-origin-when-cross-origin"
+    Permissions-Policy "camera=(), microphone=(), geolocation=()"
     X-Served-By "WorkSphere-Caddy-Proxy"
   }
 
@@ -31,8 +33,16 @@
   handle /metrics {
     reverse_proxy 127.0.0.1:4000
   }
-  handle_path /ai/* {
+  handle /ai/health {
+    rewrite * /health
     reverse_proxy 127.0.0.1:8000
+  }
+  handle /ai/ready {
+    rewrite * /ready
+    reverse_proxy 127.0.0.1:8000
+  }
+  handle /ai/* {
+    respond "Forbidden: internal AI service endpoints require Express API gateway" 403
   }
   handle {
     reverse_proxy 127.0.0.1:3000

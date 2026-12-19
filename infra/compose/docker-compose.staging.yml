@@ -1,0 +1,11 @@
+# Staging override — pair with docker-compose.yml
+services:
+  api:
+    environment:
+      NODE_ENV: staging
+      QUEUE_DRIVER: redis
+      AI_PROVIDER: mock
+      DATABASE_SSL: "true"
+  web:
+    environment:
+      NODE_ENV: production

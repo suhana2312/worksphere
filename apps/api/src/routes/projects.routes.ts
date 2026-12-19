@@ -1,7 +1,10 @@
 import { Router } from 'express';
+import fs from 'fs';
+import path from 'path';
 import multer from 'multer';
 import { z } from 'zod';
 import { ALLOWED_TASK_TRANSITIONS, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES, TaskStatus } from '@worksphere/shared';
+import { config } from '../config/env';
 import { query, withTransaction } from '../db/pool';
 import { Errors } from '../lib/errors';
 import { metrics } from '../lib/metrics';
@@ -11,6 +14,7 @@ import { parsePagination, validateBody } from '../middleware/validate';
 import { emitOrgEvent } from '../realtime/socket';
 import { saveAttachmentLocal } from '../services/integrations';
 import { evaluateWorkflowRules } from '../services/workflowEngine';
+import { reindexTaskDocument } from '../services/rag.service';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
@@ -63,6 +67,10 @@ router.get('/projects', requirePermission('project:read'), async (req, res, next
 router.post('/projects', requirePermission('project:create'), validateBody(CreateProjectSchema), async (req, res, next) => {
   try {
     const b = req.body as z.infer<typeof CreateProjectSchema>;
+    if (b.teamId) {
+      const teamCheck = await query(`SELECT id FROM teams WHERE id = $1 AND org_id = $2`, [b.teamId, req.user!.orgId]);
+      if (teamCheck.rows.length === 0) throw Errors.badRequest('Team does not belong to your organization');
+    }
     const created = await query(
       `INSERT INTO projects (org_id, team_id, key, name, description, status, owner_id, start_date, due_date)
        VALUES ($1, $2, UPPER($3), $4, $5, $6, $7, $8, $9)
@@ -76,6 +84,48 @@ router.post('/projects', requirePermission('project:create'), validateBody(Creat
     );
     emitOrgEvent(req.user!.orgId, 'project.created', created.rows[0]);
     return sendSuccess(res, created.rows[0], 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+const UpdateProjectSchema = z.object({
+  name: z.string().min(2).max(160).optional(),
+  description: z.string().max(2000).optional(),
+  status: z.enum(PROJECT_STATUSES).optional(),
+  dueDate: z.string().nullable().optional(),
+});
+
+router.patch('/projects/:projectId', requirePermission('project:update'), validateBody(UpdateProjectSchema), async (req, res, next) => {
+  try {
+    const b = req.body as z.infer<typeof UpdateProjectSchema>;
+    const updated = await query(
+      `UPDATE projects
+       SET name = COALESCE($3, name),
+           description = COALESCE($4, description),
+           status = COALESCE($5, status),
+           due_date = CASE WHEN $6::boolean THEN $7::date ELSE due_date END,
+           version = version + 1,
+           updated_at = NOW()
+       WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL
+       RETURNING *`,
+      [String(req.params.projectId), req.user!.orgId, b.name ?? null, b.description ?? null, b.status ?? null, b.dueDate !== undefined, b.dueDate ?? null]
+    );
+    if (updated.rows.length === 0) throw Errors.notFound('Project');
+    return sendSuccess(res, updated.rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/projects/:projectId', requirePermission('project:delete'), async (req, res, next) => {
+  try {
+    const deleted = await query(
+      `UPDATE projects SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL RETURNING id, key`,
+      [String(req.params.projectId), req.user!.orgId]
+    );
+    if (deleted.rows.length === 0) throw Errors.notFound('Project');
+    return sendSuccess(res, { deleted: true, id: deleted.rows[0].id });
   } catch (err) {
     next(err);
   }
@@ -229,6 +279,19 @@ router.post('/tasks', requirePermission('task:create'), validateBody(CreateTaskS
       );
       if (projRes.rows.length === 0) throw Errors.notFound('Project');
 
+      if (b.milestoneId) {
+        const ms = await client.query(`SELECT id FROM milestones WHERE id = $1 AND org_id = $2`, [b.milestoneId, req.user!.orgId]);
+        if (ms.rows.length === 0) throw Errors.badRequest('Milestone does not belong to your organization');
+      }
+      if (b.parentTaskId) {
+        const pt = await client.query(`SELECT id FROM tasks WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [b.parentTaskId, req.user!.orgId]);
+        if (pt.rows.length === 0) throw Errors.badRequest('Parent task does not belong to your organization');
+      }
+      if (b.assigneeId) {
+        const mem = await client.query(`SELECT user_id FROM memberships WHERE org_id = $1 AND user_id = $2 AND status = 'active'`, [req.user!.orgId, b.assigneeId]);
+        if (mem.rows.length === 0) throw Errors.badRequest('Assignee is not an active member of your organization');
+      }
+
       const seqRes = await client.query<{ next_num: number }>(
         `SELECT (COUNT(*) + 101)::int AS next_num FROM tasks WHERE org_id = $1 AND project_id = $2`,
         [req.user!.orgId, b.projectId]
@@ -276,6 +339,7 @@ router.post('/tasks', requirePermission('task:create'), validateBody(CreateTaskS
       return ins.rows[0];
     });
 
+    void reindexTaskDocument(created).catch(() => undefined);
     emitOrgEvent(req.user!.orgId, 'task.created', created);
     return sendSuccess(res, created, 201);
   } catch (err) {
@@ -389,6 +453,7 @@ router.patch('/tasks/:taskId', requirePermission('task:update'), validateBody(Up
     });
 
     // Dispatch idempotent workflow notifications keyed by task id + version!
+    void reindexTaskDocument(result).catch(() => undefined);
     void evaluateWorkflowRules({
       orgId: req.user!.orgId,
       projectId: result.project_id,
@@ -459,6 +524,55 @@ router.post('/tasks/:taskId/attachments', requirePermission('attachment:create')
       ]
     );
     return sendSuccess(res, created.rows[0], 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Safe tenant-scoped attachment download (prevents path traversal!)
+router.get('/tasks/:taskId/attachments/:attId', requirePermission('task:read'), async (req, res, next) => {
+  try {
+    const attRes = await query<{ filename: string; mime_type: string; storage_key: string }>(
+      `SELECT filename, mime_type, storage_key FROM attachments WHERE id = $1 AND task_id = $2 AND org_id = $3`,
+      [String(req.params.attId), String(req.params.taskId), req.user!.orgId]
+    );
+    if (attRes.rows.length === 0) throw Errors.notFound('Attachment');
+    const att = attRes.rows[0];
+    const baseDir = path.resolve(process.cwd(), config.LOCAL_STORAGE_DIR);
+    const fullPath = path.resolve(baseDir, att.storage_key);
+    if (!fullPath.startsWith(baseDir) || !fs.existsSync(fullPath)) {
+      throw Errors.notFound('Attachment file');
+    }
+    res.setHeader('Content-Type', att.mime_type);
+    res.setHeader('Content-Disposition', `attachment; filename="${att.filename.replace(/"/g, '')}"`);
+    return res.sendFile(fullPath);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Soft-delete task and revoke its indexed AI document/chunks immediately
+router.delete('/tasks/:taskId', requirePermission('task:delete'), async (req, res, next) => {
+  try {
+    const deleted = await query<{
+      id: string;
+      org_id: string;
+      task_key: string;
+      title: string;
+      description: string;
+      status: string;
+      priority: string;
+      deleted_at: string | null;
+    }>(
+      `UPDATE tasks SET deleted_at = NOW(), updated_at = NOW()
+       WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL
+       RETURNING id, org_id, task_key, title, description, status, priority, deleted_at`,
+      [String(req.params.taskId), req.user!.orgId]
+    );
+    if (deleted.rows.length === 0) throw Errors.notFound('Task');
+    await reindexTaskDocument(deleted.rows[0]);
+    emitOrgEvent(req.user!.orgId, 'task.deleted', { id: deleted.rows[0].id });
+    return sendSuccess(res, { deleted: true, id: deleted.rows[0].id });
   } catch (err) {
     next(err);
   }

@@ -1,7 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { Bot, Send, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Bot, History, Send, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { Citation } from '@worksphere/shared';
 import { API_BASE, apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -15,17 +15,50 @@ interface ChatMessage {
   degraded?: boolean;
   blocked?: boolean;
   feedback?: -1 | 1;
+  correctionSaved?: boolean;
+}
+
+interface ConversationSummary {
+  id: string;
+  title: string;
+  updated_at: string;
 }
 
 export function AiAssistantDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { accessToken } = useAuth();
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [conversationId, setConversationId] = useState<string | undefined>(undefined);
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [correctionText, setCorrectionText] = useState('');
+  const [correctingIndex, setCorrectingIndex] = useState<number | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
+  useEffect(() => {
+    if (!open || !accessToken) return;
+    void apiFetch<ConversationSummary[]>('/ai/conversations', { token: accessToken })
+      .then(setConversations)
+      .catch(() => undefined);
+  }, [open, accessToken]);
+
   if (!open) return null;
+
+  const loadConversation = async (id: string) => {
+    try {
+      const rows = await apiFetch<Array<{ id: string; role: 'user' | 'assistant'; content: string; citations: Citation[]; confidence: number }>>(
+        `/ai/conversations/${id}/messages`,
+        { token: accessToken }
+      );
+      setConversationId(id);
+      setMessages(rows.map((r) => ({ id: r.id, role: r.role, content: r.content, citations: r.citations, confidence: r.confidence })));
+      setShowHistory(false);
+    } catch {
+      setError('Could not load conversation history.');
+    }
+  };
 
   const stopStream = () => {
     abortRef.current?.abort();
@@ -51,7 +84,7 @@ export function AiAssistantDrawer({ open, onClose }: { open: boolean; onClose: (
           'Content-Type': 'application/json',
           ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
-        body: JSON.stringify({ query: q, stream: true }),
+        body: JSON.stringify({ query: q, conversationId, stream: true }),
         signal: controller.signal,
       });
 
@@ -85,6 +118,7 @@ export function AiAssistantDrawer({ open, onClose }: { open: boolean; onClose: (
                 return copy;
               });
             } else if (payload.type === 'done') {
+              setConversationId(payload.meta.conversationId);
               setMessages((prev) => {
                 const copy = [...prev];
                 copy[copy.length - 1] = {
@@ -103,6 +137,7 @@ export function AiAssistantDrawer({ open, onClose }: { open: boolean; onClose: (
       } else {
         const json = await res.json();
         const data = json.data;
+        if (data.conversationId) setConversationId(data.conversationId);
         setMessages((prev) => {
           const copy = [...prev];
           copy[copy.length - 1] = {
@@ -117,6 +152,9 @@ export function AiAssistantDrawer({ open, onClose }: { open: boolean; onClose: (
           return copy;
         });
       }
+      void apiFetch<ConversationSummary[]>('/ai/conversations', { token: accessToken })
+        .then(setConversations)
+        .catch(() => undefined);
     } catch (err) {
       if ((err as Error).name === 'AbortError') {
         setMessages((prev) => {
@@ -137,15 +175,21 @@ export function AiAssistantDrawer({ open, onClose }: { open: boolean; onClose: (
     }
   };
 
-  const sendFeedback = async (msgIndex: number, rating: -1 | 1) => {
+  const sendFeedback = async (msgIndex: number, rating: -1 | 1, note?: string) => {
     const msg = messages[msgIndex];
     if (!msg?.id) return;
     await apiFetch(`/ai/messages/${msg.id}/feedback`, {
       method: 'POST',
       token: accessToken,
-      body: JSON.stringify({ rating }),
+      body: JSON.stringify({ rating, ...(note ? { note } : {}) }),
     }).catch(() => undefined);
-    setMessages((prev) => prev.map((m, i) => (i === msgIndex ? { ...m, feedback: rating } : m)));
+    setMessages((prev) =>
+      prev.map((m, i) => (i === msgIndex ? { ...m, feedback: rating, correctionSaved: Boolean(note) } : m))
+    );
+    if (note) {
+      setCorrectingIndex(null);
+      setCorrectionText('');
+    }
   };
 
   return (
@@ -160,23 +204,69 @@ export function AiAssistantDrawer({ open, onClose }: { open: boolean; onClose: (
           <Bot className="h-5 w-5 text-indigo-400" aria-hidden="true" />
           <div>
             <h2 className="text-sm font-semibold">Grounded AI Assistant</h2>
-            <p className="text-[11px] text-slate-400">Tenant & role-scoped · suggestions are cited</p>
+            <p className="text-[11px] text-slate-400">Hybrid vector+FTS · role-scoped</p>
           </div>
         </div>
-        <button
-          type="button"
-          aria-label="Close AI Assistant"
-          onClick={onClose}
-          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800"
-        >
-          <X className="h-5 w-5" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="Toggle conversation history"
+            onClick={() => setShowHistory((v) => !v)}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800"
+          >
+            <History className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Close AI Assistant"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
       </div>
+
+      {showHistory && (
+        <div className="max-h-48 overflow-y-auto border-b border-slate-800 bg-slate-950/90 p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Recent Conversations</p>
+            <button
+              type="button"
+              onClick={() => {
+                setConversationId(undefined);
+                setMessages([]);
+                setShowHistory(false);
+              }}
+              className="text-[10px] text-indigo-400 hover:underline"
+            >
+              + New chat
+            </button>
+          </div>
+          {conversations.length === 0 ? (
+            <p className="text-xs text-slate-500">No saved conversations yet.</p>
+          ) : (
+            <ul className="space-y-1">
+              {conversations.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => void loadConversation(c.id)}
+                    className="w-full truncate rounded px-2 py-1 text-left text-xs text-slate-300 hover:bg-slate-800"
+                  >
+                    {c.title}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         {messages.length === 0 && (
           <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-400">
-            Ask about overdue tasks, blockers, or project health. All responses are scoped strictly to your organization and role.
+            Ask about overdue tasks, blockers, policies, or project health. Verified records are cited explicitly; AI guidance is marked as a suggestion.
           </div>
         )}
         {messages.map((msg, i) => (
@@ -204,24 +294,50 @@ export function AiAssistantDrawer({ open, onClose }: { open: boolean; onClose: (
               </div>
             )}
             {msg.role === 'assistant' && msg.id && (
-              <div className="mt-2.5 flex items-center gap-2">
-                <span className="text-[10px] text-slate-500">Helpful?</span>
-                <button
-                  type="button"
-                  aria-label="Mark response helpful"
-                  onClick={() => void sendFeedback(i, 1)}
-                  className={`rounded p-1 hover:bg-slate-800 ${msg.feedback === 1 ? 'text-emerald-400' : 'text-slate-500'}`}
-                >
-                  <ThumbsUp className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Mark response unhelpful"
-                  onClick={() => void sendFeedback(i, -1)}
-                  className={`rounded p-1 hover:bg-slate-800 ${msg.feedback === -1 ? 'text-rose-400' : 'text-slate-500'}`}
-                >
-                  <ThumbsDown className="h-3.5 w-3.5" />
-                </button>
+              <div className="mt-2.5 space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] text-slate-500">Helpful?</span>
+                  <button
+                    type="button"
+                    aria-label="Mark response helpful"
+                    onClick={() => void sendFeedback(i, 1)}
+                    className={`rounded p-1 hover:bg-slate-800 ${msg.feedback === 1 ? 'text-emerald-400' : 'text-slate-500'}`}
+                  >
+                    <ThumbsUp className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Mark response unhelpful"
+                    onClick={() => void sendFeedback(i, -1)}
+                    className={`rounded p-1 hover:bg-slate-800 ${msg.feedback === -1 ? 'text-rose-400' : 'text-slate-500'}`}
+                  >
+                    <ThumbsDown className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCorrectingIndex(correctingIndex === i ? null : i)}
+                    className="ml-auto text-[10px] text-indigo-400 hover:underline"
+                  >
+                    {msg.correctionSaved ? 'Correction saved' : 'Suggest correction'}
+                  </button>
+                </div>
+                {correctingIndex === i && (
+                  <div className="flex gap-1.5">
+                    <input
+                      value={correctionText}
+                      onChange={(e) => setCorrectionText(e.target.value)}
+                      placeholder="Provide the correct fact or context…"
+                      className="flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void sendFeedback(i, -1, correctionText)}
+                      className="rounded bg-indigo-600 px-2 py-1 text-[10px] font-semibold text-white"
+                    >
+                      Save
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -244,21 +360,11 @@ export function AiAssistantDrawer({ open, onClose }: { open: boolean; onClose: (
             className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
           />
           {streaming ? (
-            <button
-              type="button"
-              onClick={stopStream}
-              aria-label="Stop streaming"
-              className="rounded-lg bg-rose-600 px-3 py-2 text-white hover:bg-rose-500"
-            >
+            <button type="button" onClick={stopStream} aria-label="Stop streaming" className="rounded-lg bg-rose-600 px-3 py-2 text-white hover:bg-rose-500">
               <Square className="h-4 w-4" />
             </button>
           ) : (
-            <button
-              type="submit"
-              aria-label="Send prompt"
-              className="rounded-lg bg-indigo-600 px-3 py-2 text-white hover:bg-indigo-500 disabled:opacity-50"
-              disabled={!input.trim()}
-            >
+            <button type="submit" aria-label="Send prompt" className="rounded-lg bg-indigo-600 px-3 py-2 text-white hover:bg-indigo-500 disabled:opacity-50" disabled={!input.trim()}>
               <Send className="h-4 w-4" />
             </button>
           )}

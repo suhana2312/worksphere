@@ -1,0 +1,15 @@
+name: Prompt / Agent Change
+description: Track reviewed changes to prompts/, MCP tool schemas, or eval datasets
+body:
+  - type: input
+    id: version
+    attributes: { label: Prompt / Agent Version (e.g. v1.1.0) }
+    validations: { required: true }
+  - type: textarea
+    id: rationale
+    attributes: { label: Change rationale & rollback target }
+    validations: { required: true }
+  - type: textarea
+    id: eval
+    attributes: { label: Before/after evaluation diff (run_eval.py output) }
+    validations: { required: true }

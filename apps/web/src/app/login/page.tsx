@@ -119,6 +119,12 @@ export default function LoginPage() {
               </button>
             ))}
           </div>
+          <p className="mt-4 text-center text-xs text-slate-400">
+            New organization?{' '}
+            <a href="/register" className="font-medium text-indigo-400 hover:underline">
+              Create workspace
+            </a>
+          </p>
         </div>
       </div>
     </main>
