@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "worksphere-processor"
+version = "1.0.0"
+description = "Streaming task-activity analytics & AI knowledge ingestion pipeline for WorkSphere"
+requires-python = ">=3.10"
+dependencies = [
+  "pydantic>=2.0.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0"]
+
+[project.scripts]
+worksphere-process = "worksphere_processor.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
