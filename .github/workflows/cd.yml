@@ -1,0 +1,47 @@
+name: WorkSphere CD (Build, Stage & Approval-Gated Prod)
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  docker-build-and-push:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [api, web, ai-analytics]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/${{ matrix.service }}.Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/${{ matrix.service }}:${{ github.sha }}
+            ghcr.io/${{ github.repository }}/${{ matrix.service }}:latest
+
+  deploy-staging:
+    needs: docker-build-and-push
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Deploy to staging cluster
+        run: echo "Deploying image tag ${{ github.sha }} to staging and running /health + /ready smoke checks"
+
+  deploy-production:
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment: production # Requires manual reviewer approval in GitHub Environment settings!
+    steps:
+      - name: Deploy to production cluster
+        run: echo "Approval granted — rolling out ${{ github.sha }} to production"

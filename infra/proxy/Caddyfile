@@ -1,0 +1,20 @@
+# Caddyfile — Production Reverse Proxy with Automatic HTTPS/TLS (Assessment 14)
+worksphere.example.com {
+  encode gzip zstd
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "strict-origin-when-cross-origin"
+  }
+  reverse_proxy web:3000
+}
+
+api.worksphere.example.com {
+  encode gzip
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+  }
+  reverse_proxy api:4000
+}

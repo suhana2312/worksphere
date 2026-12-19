@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: worksphere-api
+    static_configs:
+      - targets: ['api:4000']
+  - job_name: worksphere-ai-analytics
+    static_configs:
+      - targets: ['ai-analytics:8000']
+
+rule_files:
+  - alerts.yml

@@ -1,0 +1,29 @@
+groups:
+  - name: worksphere_slo_and_ai_alerts
+    rules:
+      - alert: HighApiLatency
+        expr: worksphere_http_duration_ms_avg > 500
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "WorkSphere API average latency exceeds 500ms"
+      - alert: DeadLetterJobsDetected
+        expr: increase(worksphere_jobs_total{outcome="dead"}[5m]) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: "Background jobs moved to dead-letter queue"
+      - alert: AiFallbackSpike
+        expr: increase(worksphere_ai_requests_total{status="fallback"}[10m]) > 5
+        labels: { severity: warning }
+        annotations:
+          summary: "Elevated AI provider fallback rate — check upstream LLM health"
+      - alert: AiCostBudgetWarning
+        expr: worksphere_ai_cost_usd_total > 5
+        labels: { severity: warning }
+        annotations:
+          summary: "Daily AI token spend exceeded threshold budget"
+      - alert: AiSafetyBlockSpike
+        expr: increase(worksphere_ai_requests_total{status="blocked"}[5m]) > 10
+        labels: { severity: critical }
+        annotations:
+          summary: "Possible prompt-injection or cross-tenant probing surge detected"

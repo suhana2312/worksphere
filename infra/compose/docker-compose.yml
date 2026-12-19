@@ -1,0 +1,106 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: worksphere
+      POSTGRES_USER: worksphere
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local-only}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U worksphere -d worksphere"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+  ai-analytics:
+    build:
+      context: ../..
+      dockerfile: infra/docker/ai-analytics.Dockerfile
+    restart: unless-stopped
+    environment:
+      AI_ENABLED: ${AI_ENABLED:-true}
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      AI_PROMPT_VERSION: ${AI_PROMPT_VERSION:-v1.0.0}
+      SERVICE_AUTH_SECRET: ${SERVICE_AUTH_SECRET:-dev-service-hmac-secret-change-in-prod-32c}
+    networks: [backend]
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infra/docker/api.Dockerfile
+    restart: unless-stopped
+    env_file: [../../.env.example]
+    environment:
+      DATABASE_URL: postgresql://worksphere:${POSTGRES_PASSWORD:-change-me-local-only}@postgres:5432/worksphere
+      REDIS_URL: redis://redis:6379
+      AI_SERVICE_URL: http://ai-analytics:8000
+      QUEUE_DRIVER: postgres
+    ports: ["4000:4000"]
+    volumes: [uploads:/app/data/uploads]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      ai-analytics: { condition: service_started }
+    networks: [frontend, backend]
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: infra/docker/api.Dockerfile
+    command: ["node", "apps/api/dist/worker.js"]
+    restart: unless-stopped
+    env_file: [../../.env.example]
+    environment:
+      DATABASE_URL: postgresql://worksphere:${POSTGRES_PASSWORD:-change-me-local-only}@postgres:5432/worksphere
+      AI_SERVICE_URL: http://ai-analytics:8000
+      QUEUE_DRIVER: postgres
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [backend]
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infra/docker/web.Dockerfile
+    restart: unless-stopped
+    ports: ["3000:3000"]
+    depends_on: [api]
+    networks: [frontend]
+
+volumes:
+  pgdata:
+  redisdata:
+  uploads:
+
+networks:
+  frontend:
+  backend:
+    internal: true
