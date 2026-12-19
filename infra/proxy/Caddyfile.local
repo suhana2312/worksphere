@@ -1,0 +1,40 @@
+# Local Reverse Proxy Configuration (Caddy v2 — Assessment 14)
+# Routes:
+#   http://localhost:8080/api/*     -> Node.js/Express Core API (127.0.0.1:4000)
+#   http://localhost:8080/health    -> Node.js/Express Core API (127.0.0.1:4000)
+#   http://localhost:8080/ready     -> Node.js/Express Core API (127.0.0.1:4000)
+#   http://localhost:8080/metrics   -> Node.js/Express Core API (127.0.0.1:4000)
+#   http://localhost:8080/ai/*      -> FastAPI AI & Analytics (127.0.0.1:8000)
+#   http://localhost:8080/*         -> Next.js Production Frontend (127.0.0.1:3000)
+{
+  admin off
+}
+
+:8080 {
+  encode gzip zstd
+  header {
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    X-Served-By "WorkSphere-Caddy-Proxy"
+  }
+
+  handle /api/* {
+    reverse_proxy 127.0.0.1:4000
+  }
+  handle /health {
+    reverse_proxy 127.0.0.1:4000
+  }
+  handle /ready {
+    reverse_proxy 127.0.0.1:4000
+  }
+  handle /metrics {
+    reverse_proxy 127.0.0.1:4000
+  }
+  handle_path /ai/* {
+    reverse_proxy 127.0.0.1:8000
+  }
+  handle {
+    reverse_proxy 127.0.0.1:3000
+  }
+}
