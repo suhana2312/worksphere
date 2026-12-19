@@ -16,6 +16,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm --workspace @worksphere/shared run build
       - run: npm run typecheck
       - run: npm run test:api
       - run: npm run test:web
