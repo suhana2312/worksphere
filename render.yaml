@@ -30,8 +30,6 @@ services:
     runtime: docker
     dockerfilePath: ./infra/docker/api.Dockerfile
     dockerContext: .
-    # Runs idempotent migrations + synthetic demo seed on startup, then serves API
-    dockerCommand: sh -c "node apps/api/dist/db/migrate.js && node apps/api/dist/db/seed.js && node apps/api/dist/server.js"
     plan: free
     healthCheckPath: /health
     envVars:
