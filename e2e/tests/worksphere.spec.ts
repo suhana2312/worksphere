@@ -13,7 +13,7 @@ test.describe('WorkSphere Critical End-to-End Flows', () => {
     await page.goto('/login');
     await page.getByLabel(/Work email/i).fill('bad-email');
     await page.getByRole('button', { name: /^Sign in$/i }).click();
-    await expect(page.getByRole('alert')).toContainText(/valid work email/i);
+    await expect(page.getByText(/Please enter a valid work email/i)).toBeVisible();
   });
 
   test('authenticated dashboard, projects, and AI assistant drawer work end-to-end', async ({ page }) => {
