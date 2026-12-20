@@ -1,6 +1,19 @@
 # WorkSphere — Multi-Tenant Project Management & Workflow Automation Platform
 
+[![Live App (Vercel)](https://img.shields.io/badge/Live%20Demo-Vercel-black?style=for-the-badge&logo=vercel)](https://worksphere-drab.vercel.app)
+[![Core API (Render)](https://img.shields.io/badge/Core%20API-Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)](https://worksphere-api-tve6.onrender.com)
+[![AI Analytics (Render)](https://img.shields.io/badge/AI%20%26%20Analytics-FastAPI-009688?style=for-the-badge&logo=fastapi)](https://worksphere-ai-tve6.onrender.com/docs)
+
 A production-structured SaaS platform delivering **all 15 mandatory hands-on assessments** and **AI & Agentic Engineering Extensions** (Project 01).
+
+## Live Deployment
+| Service | URL |
+| :--- | :--- |
+| **Web App (Vercel)** | **https://worksphere-drab.vercel.app** |
+| **Core API (Render)** | https://worksphere-api-tve6.onrender.com ([Swagger Docs](https://worksphere-api-tve6.onrender.com/api/docs/) · [Health](https://worksphere-api-tve6.onrender.com/health)) |
+| **AI & Analytics Service (Render)** | https://worksphere-ai-tve6.onrender.com ([Swagger Docs](https://worksphere-ai-tve6.onrender.com/docs) · [Health](https://worksphere-ai-tve6.onrender.com/health)) |
+
+> **Tip:** The free-tier Render API services sleep after 15 minutes of inactivity, so the very first request after an idle period may take ~30–50 seconds to wake up. Sign in using any of the [Demo Accounts](#demo-accounts-synthetic-seed-data) below.
 
 ## Repository Layout
 - `apps/web/` — Next.js App Router + TypeScript + Tailwind + TanStack Query + Streaming AI Assistant Drawer
