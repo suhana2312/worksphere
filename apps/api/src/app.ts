@@ -27,6 +27,22 @@ export function createApp() {
   app.use(express.json({ limit: '2mb' }));
   app.use(requestContext);
 
+  // Friendly root index so clicking the base API URL shows live status & docs links
+  app.get('/', (_req, res) => {
+    res.json({
+      service: 'WorkSphere Core API',
+      version: '1.1.0',
+      status: 'ok',
+      webApp: 'https://worksphere-drab.vercel.app',
+      docs: '/api/docs',
+      openapi: '/api/openapi.json',
+      health: '/health',
+      ready: '/ready',
+      metrics: '/metrics',
+      apiBase: '/api/v1',
+    });
+  });
+
   // Health, readiness & Prometheus metrics
   app.get('/health', (_req, res) => {
     res.json({

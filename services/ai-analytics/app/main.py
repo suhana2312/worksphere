@@ -85,6 +85,21 @@ async def track_metrics_and_rate_limit(request: Request, call_next):
     return response
 
 
+@app.get("/")
+async def root():
+    return {
+        "service": "WorkSphere Analytics & AI Service",
+        "version": "1.1.0",
+        "status": "ok",
+        "docs": "/docs",
+        "openapi": "/openapi.json",
+        "health": "/health",
+        "ready": "/ready",
+        "metrics": "/metrics",
+        "note": "Internal /v1/* endpoints require HMAC-SHA256 service-to-service authentication.",
+    }
+
+
 @app.get("/health")
 async def health():
     return {
