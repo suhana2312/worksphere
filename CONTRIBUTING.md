@@ -9,4 +9,4 @@
    - `npm.cmd run test:web`
    - `services/processor`: `pytest -v`
    - `services/ai-analytics`: `pytest -v && python -m evals.run_eval`
-5. Changes to `prompts/` require review from `@worksphere/ai-platform` and `@worksphere/security-team` per `.github/CODEOWNERS`.
+5. Changes to `prompts/` require review from `@suhana2312` per `.github/CODEOWNERS`.

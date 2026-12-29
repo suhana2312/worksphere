@@ -6,6 +6,9 @@ build-backend = "setuptools.build_meta"
 name = "worksphere-processor"
 version = "1.0.0"
 description = "Streaming task-activity analytics & AI knowledge ingestion pipeline for WorkSphere"
+authors = [
+  { name = "Suhana Krishna", email = "krishnasuhana2316@gmail.com" },
+]
 requires-python = ">=3.10"
 dependencies = [
   "pydantic>=2.0.0",
@@ -16,6 +19,10 @@ dev = ["pytest>=8.0.0"]
 
 [project.scripts]
 worksphere-process = "worksphere_processor.cli:main"
+
+[project.urls]
+Homepage = "https://worksphere-drab.vercel.app"
+Repository = "https://github.com/suhana2312/worksphere"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -3,6 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "description": "WorkSphere — Multi-Tenant Project Management & Workflow Automation Platform with AI & Agentic Extensions",
+  "author": "Suhana Krishna <krishnasuhana2316@gmail.com>",
+  "homepage": "https://worksphere-drab.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/suhana2312/worksphere.git"
+  },
   "workspaces": [
     "packages/*",
     "apps/*"

@@ -9,6 +9,10 @@ export const openApiSpec = {
     version: '1.1.0',
     description:
       'Multi-tenant Project Management & Workflow Automation REST API with JWT refresh rotation, RBAC across 5 roles, optimistic concurrency (409), HMAC webhooks, durable job queue/DLQ, hybrid vector+FTS AI Q&A, MCP tool calling, and human-in-the-loop approvals.',
+    contact: {
+      name: 'Suhana Krishna',
+      url: 'https://github.com/suhana2312',
+    },
   },
   servers: [
     { url: 'http://localhost:8080/api/v1', description: 'Local Caddy Reverse Proxy (Recommended)' },

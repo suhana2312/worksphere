@@ -83,3 +83,6 @@ Password for all demo accounts: `WorkSphere!2026`
 - [Limitations & Live vs. Mocked Matrix](docs/LIMITATIONS.md)
 - [OpenAPI Specs](docs/openapi/) & [Postman Collection](docs/postman/worksphere.postman_collection.json)
 - [Prompt Registry & Rollback Guide](prompts/README.md)
+
+## Maintainer
+- **Suhana Krishna** ([@suhana2312](https://github.com/suhana2312))
